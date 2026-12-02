@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teste de avisos</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<meta name="theme-color" content="#aa432f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teste">
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 20px; background: #fdfaf4; color: #2b1d18; max-width: 560px; }
+  h1 { font-size: 1.3rem; }
+  button { font: inherit; padding: 12px 16px; margin: 6px 0; width: 100%; border: 0; border-radius: 10px; background: #aa432f; color: #fff; }
+  button.sec { background: #fff; color: #aa432f; border: 1px solid #aa432f; }
+  .box { background: #fff; border: 1px solid #e6dccf; border-radius: 10px; padding: 12px; margin: 12px 0; font-size: .95rem; }
+  textarea { width: 100%; height: 140px; font-size: .8rem; box-sizing: border-box; }
+  #status { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Teste de avisos de venda</h1>
+<div class="box" id="status">Carregando…</div>
+
+<button id="ativar">1. Ativar avisos neste aparelho</button>
+<button id="local" class="sec">Mostrar um aviso de teste agora (silencioso)</button>
+
+<div class="box">
+  <strong>2. Depois de ativar</strong>, copie o texto abaixo e cole na conversa com o Claude:
+  <textarea id="sub" readonly placeholder="Aparece aqui depois do passo 1"></textarea>
+  <button id="copiar" class="sec">Copiar</button>
+</div>
+
+<script>
+const VAPID_PUBLIC = "BHuQrpjLuugrwcSSRqCv0ydNlnwTQEPdPibb-1En3XOMdBq5FrMSP9hUqsPgSZiuL_MRSMih9H38sCONGcMWzv0";
+const $ = (id) => document.getElementById(id);
+const log = (t) => { $("status").textContent = t; };
+
+const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+
+function b64ToBytes(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+
+function describe() {
+  const parts = [];
+  parts.push("Aparelho: " + (isIos ? "iPhone/iPad" : "outro (Android/computador)"));
+  parts.push("Aberto como app instalado: " + (standalone ? "sim" : "não"));
+  parts.push("Suporta avisos: " + (("serviceWorker" in navigator) && ("PushManager" in window) ? "sim" : "não"));
+  parts.push("Permissão: " + (("Notification" in window) ? Notification.permission : "indisponível"));
+  if (isIos && !standalone) parts.push("\nNo iPhone: toque em Compartilhar → Adicionar à Tela de Início, e abra o app por lá. Só assim os avisos funcionam.");
+  log(parts.join("\n"));
+}
+describe();
+
+async function reg() {
+  const r = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  return r;
+}
+
+$("ativar").onclick = async () => {
+  try {
+    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { log("Este aparelho/navegador não suporta avisos."); return; }
+    const r = await reg();
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") { log("Permissão não concedida (" + perm + ")."); return; }
+    let sub = await r.pushManager.getSubscription();
+    if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
+    $("sub").value = JSON.stringify(sub.toJSON());
+    describe();
+    log($("status").textContent + "\n\nPronto! Copie o texto da caixa abaixo e cole no chat.");
+  } catch (e) { log("Erro: " + e.message); }
+};
+
+$("local").onclick = async () => {
+  try {
+    const r = await reg();
+    if (Notification.permission !== "granted") { const p = await Notification.requestPermission(); if (p !== "granted") { log("Permissão não concedida."); return; } }
+    await r.showNotification("Geek LuF · Pix", { body: "R$ 45,00 · aviso de teste local", icon: "icons/icon-192.png", badge: "icons/badge-96.png", silent: true, tag: "local-" + Date.now() });
+  } catch (e) { log("Erro: " + e.message); }
+};
+
+$("copiar").onclick = async () => {
+  try { await navigator.clipboard.writeText($("sub").value); log($("status").textContent + "\n\nCopiado."); }
+  catch { $("sub").select(); log("Selecione e copie o texto manualmente."); }
+};
+</script>
+</body>
+</html>
