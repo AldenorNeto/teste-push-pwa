@@ -61,7 +61,12 @@ describe();
 
 let promptInstalacao = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); promptInstalacao = e; });
-window.addEventListener("appinstalled", () => { promptInstalacao = null; describe(); });
+// Esconde o botão se já está dentro do app ou se este aparelho já instalou (lembrado no navegador).
+const lembrar = () => { try { localStorage.setItem("app-instalado", "1"); } catch (_) {} };
+const jaInstalou = () => { try { return localStorage.getItem("app-instalado") === "1"; } catch (_) { return false; } };
+if (standalone) lembrar();
+if (standalone || jaInstalou()) $("instalar").style.display = "none";
+window.addEventListener("appinstalled", () => { promptInstalacao = null; lembrar(); $("instalar").style.display = "none"; describe(); });
 $("instalar").onclick = async () => {
   if (!promptInstalacao) { log("O Chrome ainda não liberou a instalação automática. Use o menu ⋮ do Chrome → Instalar app (ou Adicionar à tela inicial). Se não aparecer, recarregue a página e tente de novo."); return; }
   promptInstalacao.prompt(); await promptInstalacao.userChoice; promptInstalacao = null;
