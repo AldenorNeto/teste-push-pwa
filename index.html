@@ -25,6 +25,7 @@
 <div class="box" id="status">Carregando…</div>
 
 <button id="instalar" style="display:none">Instalar app</button>
+<button id="instalar" style="display:none">Instalar app</button>
 <button id="ativar">1. Ativar avisos neste aparelho</button>
 <button id="local" class="sec">Mostrar um aviso de teste agora (silencioso)</button>
 
@@ -58,6 +59,12 @@ function describe() {
   log(parts.join("\n"));
 }
 describe();
+
+let promptInstalacao = null;
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); promptInstalacao = e; $("instalar").style.display = "block"; });
+window.addEventListener("appinstalled", () => { $("instalar").style.display = "none"; promptInstalacao = null; describe(); });
+$("instalar").onclick = async () => { if (!promptInstalacao) return; promptInstalacao.prompt(); await promptInstalacao.userChoice; promptInstalacao = null; $("instalar").style.display = "none"; };
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 async function reg() {
   const r = await navigator.serviceWorker.register("sw.js");
