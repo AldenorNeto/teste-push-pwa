@@ -24,6 +24,7 @@
 <h1>Teste de avisos de venda</h1>
 <div class="box" id="status">Carregando…</div>
 
+<button id="instalar" style="display:none">Instalar app</button>
 <button id="ativar">1. Ativar avisos neste aparelho</button>
 <button id="local" class="sec">Mostrar um aviso de teste agora (silencioso)</button>
 
@@ -69,7 +70,9 @@ $("ativar").onclick = async () => {
     if (!("serviceWorker" in navigator) || !("PushManager" in window)) { log("Este aparelho/navegador não suporta avisos."); return; }
     const r = await reg();
     const perm = await Notification.requestPermission();
-    if (perm !== "granted") { log("Permissão não concedida (" + perm + ")."); return; }
+    if (perm !== "granted") { log("Permissão não concedida (" + perm + ").
+
+Se estiver em um navegador embutido de outro app, abra no Chrome (⋮ → Abrir no Chrome). Se já negou antes: Chrome ⋮ → Configurações → Configurações do site → Notificações → aldenorneto.github.io → Permitir."); return; }
     let sub = await r.pushManager.getSubscription();
     if (!sub) sub = await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(VAPID_PUBLIC) });
     $("sub").value = JSON.stringify(sub.toJSON());
