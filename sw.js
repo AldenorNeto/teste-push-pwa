@@ -2,8 +2,17 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 
-// Necessário para o Chrome considerar o app instalável (sem cache, só repassa).
-self.addEventListener("fetch", () => {});
+// Mesmo padrão do app Tarefas: guarda a casca do app (rede primeiro, cache como reserva).
+const CACHE = "teste-push-v1";
+self.addEventListener("fetch", (e) => {
+  const req = e.request;
+  if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  e.respondWith(
+    fetch(req, { cache: "no-cache" })
+      .then((res) => { const c = res.clone(); caches.open(CACHE).then((k) => k.put(req, c)); return res; })
+      .catch(() => caches.match(req).then((hit) => hit || caches.match("index.html")))
+  );
+});
 
 self.addEventListener("push", (event) => {
   let d = {};
